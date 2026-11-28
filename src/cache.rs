@@ -51,6 +51,21 @@ impl Cache {
         &self.root
     }
 
+    /// SWR timestamp check: true when a cached extraction is older than
+    /// the TTL (caller refreshes in the background).
+    pub fn is_stale(&self, reference: &str) -> Result<bool> {
+        let dest = self.path(reference)?;
+        if !dest.join(SENTINEL).exists() {
+            return Ok(false);
+        }
+        let age = std::fs::metadata(dest.join(SENTINEL))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .unwrap_or(Duration::MAX);
+        Ok(age > self.ttl)
+    }
+
     pub fn path(&self, reference: &str) -> Result<PathBuf> {
         Ok(self.root.join(Reference::parse(reference)?.cache_path()))
     }
